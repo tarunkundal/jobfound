@@ -1,5 +1,4 @@
 import { FetchJobInterface } from "@/types/jobs";
-import { isWithin24Hours } from "./jobHelpers";
 
 export async function fetchFromJooble(role: string, location: string): Promise<FetchJobInterface[]> {
     const API_KEY = process.env.JOOBLE_API_KEY;
@@ -22,7 +21,7 @@ export async function fetchFromJooble(role: string, location: string): Promise<F
             throw new Error('jooble: no jobs array in response');
         }
         return data.jobs
-            .filter((job: any) => isWithin24Hours(job.updated))
+            // .filter((job: any) => isWithin24Hours(job.updated))
             .map((job: any) => ({
                 source: "jooble",
                 title: job.title,

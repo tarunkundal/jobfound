@@ -1,5 +1,4 @@
 import { FetchJobInterface } from "@/types/jobs";
-import { isWithin24Hours } from "./jobHelpers";
 
 export async function fetchFromRemotive(role: string, location: string): Promise<FetchJobInterface[]> {
     const categoryMap: Record<string, string> = {
@@ -11,22 +10,27 @@ export async function fetchFromRemotive(role: string, location: string): Promise
     };
     const category = categoryMap[role.toLowerCase()] || "software-dev";
 
-    const url = `https://remotive.com/api/remote-jobs?category=${category}&search=${encodeURIComponent(location)}`;
+    const url = `https://remotive.com/api/remote-jobs?category=${category}`;
+
+    console.log('Fetching from Remotive URL:', url);
 
     try {
         const res = await fetch(url);
+        console.log('Remotive response status:', res.status);
         if (!res.ok) {
             const text = await res.text().catch(() => '');
+            console.log('Remotive response text:', text);
             throw new Error(`remotive: unexpected status ${res.status} ${text}`);
         }
         const data = await res.json();
+        console.log('Remotive jobs count:', data.jobs?.length || 0);
 
         if (!data?.jobs || !Array.isArray(data.jobs)) {
             throw new Error('remotive: no jobs array in response');
         }
 
         return data.jobs
-            .filter((job: any) => isWithin24Hours(job.publication_date))
+            // .filter((job: any) => isWithin24Hours(job.publication_date))
             .map((job: any) => ({
                 source: "remotive",
                 title: job.title,

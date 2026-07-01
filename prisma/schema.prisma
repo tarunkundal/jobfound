@@ -1,13 +1,13 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   // output   = "../src/generated/prisma"
   binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  // url       = env("DATABASE_URL")
+  // directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -54,14 +54,14 @@ model Profile {
 }
 
 model Resume {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  userId             String                 @unique @db.Uuid
+  id                 String                       @id @default(uuid()) @db.Uuid
+  userId             String                       @unique @db.Uuid
   resume_url         String?
   raw_extracted_text String?
-  uploadedAt         DateTime               @default(now())
-  updatedAt          DateTime               @default(now()) @updatedAt
+  uploadedAt         DateTime                     @default(now())
+  updatedAt          DateTime                     @default(now()) @updatedAt
   resume_embeddings  Unsupported("vector(1536)")?
-  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user               User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model user_trigger_log {
@@ -74,8 +74,8 @@ model user_trigger_log {
 }
 
 model Job {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  externalId         String?                @unique
+  id                 String                       @id @default(uuid()) @db.Uuid
+  externalId         String?                      @unique
   source             String
   title              String
   company            String
@@ -87,11 +87,11 @@ model Job {
   description_vector Unsupported("vector(1536)")?
   postedAt           DateTime
   workType           String?
-  createdAt          DateTime               @default(now())
-  updatedAt          DateTime               @updatedAt
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
   applications       Application?
 
- @@unique([createdAt, id])
+  @@unique([createdAt, id])
   @@map("jobs")
 }
 

@@ -36,4 +36,3 @@ export const router = t.router;
 export const publicProcedure = t.procedure;
 export const middleware = t.middleware;
 export const protectedProcedure = t.procedure.use(isAuthed);
-

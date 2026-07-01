@@ -1,10 +1,11 @@
 import { prisma } from '@/db';
 import { generateCoverLetter } from '@/server/ai/generateCoverLetter';
 import { matchJobsByAi } from '@/server/ai/matchJobsByAi';
+import { fetchJobsFormPlatformsAndSaveTODB } from '@/server/jobs/fetchJobsFormPlatformsAndSaveTODB';
+import { Job } from '@prisma/client';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, router } from '../trpc';
-import { Job } from '@prisma/client';
 interface JobCursor {
     createdAt: string;
     id: string;
@@ -34,6 +35,9 @@ export const jobsRouter = router({
         // if (profile.workPreference?.length) filters.workType = { in: profile.workPreference, mode: "insensitive" };
         // if (profile.skills?.length) filters.skills = { in: profile.skills };
         // if (profile.preferredJobLocation?.length) filters.location = { in: [profile.preferredJobLocation], mode: "insensitive" };
+
+        const res = await fetchJobsFormPlatformsAndSaveTODB({})
+        console.log('resonse jobs', res)
 
         // Used to just fetch & return jobs from db Job table with the filters
         const jobs: Job[] = await prisma.job.findMany({

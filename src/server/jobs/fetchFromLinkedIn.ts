@@ -1,6 +1,5 @@
 import { FetchJobInterface } from "@/types/jobs";
 import { ApifyClient } from "apify-client";
-import { isWithin24Hours } from "./jobHelpers";
 
 const client = new ApifyClient({
     token: process.env.APIFY_TOKEN,
@@ -18,7 +17,7 @@ export async function fetchFromLinkedIn(role: string,): Promise<FetchJobInterfac
         const { items } = await client.dataset(run.defaultDatasetId).listItems();
 
         return items
-            .filter((job: any) => isWithin24Hours(job.posted_at))
+            // .filter((job: any) => isWithin24Hours(job.posted_at))
             .map((job: any) => ({
                 source: "linkedin",
                 title: job.job_title,
