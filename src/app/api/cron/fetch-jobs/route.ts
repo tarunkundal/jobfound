@@ -1,17 +1,22 @@
 export const runtime = 'nodejs';
+import { enqueueJob, getQueueStats } from "@/server/jobs/jobQueue";
 import { NextResponse } from "next/server";
-import { fetchJobsFormPlatformsAndSaveTODB } from "@/server/jobs/fetchJobsFormPlatformsAndSaveTODB";
 
 export async function GET() {
     try {
         if (process.env.CRON_ENABLED !== "true") {
             return new Response("Cron disabled", { status: 200 });
         }
-        const result = await fetchJobsFormPlatformsAndSaveTODB({ page: 1, limit: 2 });
 
-        // console.log("🧹 Running cleanup");
-        // await removeJobsOlderThan15Days();
-        return NextResponse.json({ success: true, total: result });
+        const queuedJob = enqueueJob('fetch-jobs', { page: 1, limit: 2 });
+        const stats = getQueueStats();
+
+        return NextResponse.json({
+            success: true,
+            queued: Boolean(queuedJob),
+            jobId: (await queuedJob)?.id,
+            queue: stats,
+        });
     } catch (err: any) {
         console.error("Cron job failed:", err);
         return NextResponse.json({ success: false, error: err.message }, { status: 500 });

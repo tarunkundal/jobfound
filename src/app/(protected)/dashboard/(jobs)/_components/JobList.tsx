@@ -1,7 +1,6 @@
 "use client"
 import { GetUserType } from "@/types/user";
 import { trpc } from "@/utils/trpc";
-import { notFound } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import DashboardSkeletion from "../../loading";
 import JobCard from "./JobCard";
@@ -55,13 +54,43 @@ const JobList = ({ userData }: { userData: GetUserType }) => {
         }
     }, [handleObserver, userData.filterAiMatchedJobs]);
 
-    const jobs = userData.filterAiMatchedJobs === true ? fetchAIMatchedJobs.data ?? [] : fetchAllJobsFromDb?.pages.flatMap(page => page.jobs) ?? []
+    useEffect(() => {
+        if (userData.filterAiMatchedJobs !== true || fetchAIMatchedJobs.data?.status !== 'queued') {
+            return;
+        }
+
+        const intervalId = window.setInterval(() => {
+            void fetchAIMatchedJobs.refetch();
+        }, 2000);
+
+        return () => window.clearInterval(intervalId);
+    }, [fetchAIMatchedJobs.data?.status, fetchAIMatchedJobs.refetch, userData.filterAiMatchedJobs]);
+
+    const aiMatchState = userData.filterAiMatchedJobs === true ? fetchAIMatchedJobs.data : undefined;
+    const jobs = userData.filterAiMatchedJobs === true ? aiMatchState?.jobs ?? [] : fetchAllJobsFromDb?.pages.flatMap(page => page.jobs) ?? []
+    const isAiMatchingPending = userData.filterAiMatchedJobs === true && aiMatchState?.status === 'queued';
 
     if (isLoadingInfinite || fetchAIMatchedJobs.isLoading) {
         return <DashboardSkeletion />
     }
 
-    if (!jobs.length) return notFound()
+    if (userData.filterAiMatchedJobs === true && isAiMatchingPending) {
+        return (
+            <div className="w-[95%] mx-auto py-12 text-center">
+                <p className="text-lg font-medium">Matching jobs for you...</p>
+                <p className="text-sm text-secondary mt-2">This usually takes a few moments. We’ll show your results as soon as they’re ready.</p>
+            </div>
+        );
+    }
+
+    if (!jobs.length) {
+        return (
+            <div className="w-[95%] mx-auto py-12 text-center">
+                <p className="text-lg font-medium">No jobs available right now</p>
+                <p className="text-sm text-secondary mt-2">Try adjusting your preferences or check back soon.</p>
+            </div>
+        );
+    }
 
     return (
         <div className="w-[95%] mx-auto">

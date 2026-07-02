@@ -6,10 +6,10 @@ import { Icon } from "@/theme/ui/components/icon";
 import { MatchedJobInterface } from "@/types/jobs";
 import { GetUserType } from "@/types/user";
 import { trpc } from "@/utils/trpc";
+import { Job } from "@prisma/client";
 import { Calendar, FileBoxIcon, Home, LetterTextIcon } from "lucide-react";
 import { useState } from "react";
 import AiJobCoverletter from "./AiJobCoverletter";
-import { Job } from "@prisma/client";
 
 type JobCardProps = {
     job: Job | MatchedJobInterface
@@ -77,7 +77,7 @@ export default function JobCard({ job, userData }: JobCardProps) {
                         <h2 className="font-semibold text-primary">{title}</h2>
                     </div>{aiScore !== undefined && (
                         <p className="text-success font-semibold text-xs mt-1">
-                            {(aiScore)}% Match
+                            {Math.max(0, Math.min(100, Number(aiScore) || 0))}% Match
                         </p>
                     )}
                 </div>

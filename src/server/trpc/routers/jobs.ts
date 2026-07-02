@@ -1,7 +1,14 @@
 import { prisma } from '@/db';
 import { generateCoverLetter } from '@/server/ai/generateCoverLetter';
 import { matchJobsByAi } from '@/server/ai/matchJobsByAi';
-import { fetchJobsFormPlatformsAndSaveTODB } from '@/server/jobs/fetchJobsFormPlatformsAndSaveTODB';
+import {
+    AI_MATCH_TTL_SECONDS,
+    buildAIMatchedJobsCacheKey,
+    buildDashboardJobsCacheKey,
+    getCachedData,
+    setCachedData,
+} from '@/server/jobs/dashboardCache';
+import { enqueueJob } from '@/server/jobs/jobQueue';
 import { Job } from '@prisma/client';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -10,6 +17,12 @@ interface JobCursor {
     createdAt: string;
     id: string;
 }
+
+type AIMatchedJobsResponse = {
+    jobs: Awaited<ReturnType<typeof matchJobsByAi>>;
+    status: 'queued' | 'ready' | 'empty';
+};
+
 const cursorSchema = z.object({
     createdAt: z.string().datetime(),
     id: z.string().uuid(),
@@ -23,21 +36,18 @@ export const jobsRouter = router({
         }),
     ).query(async ({ ctx, input }) => {
         const limit = input.limit ?? 20;
-        const cursor = input.cursor
-        // get user profile
-        // const profile: Profile = await prisma.profile.findUnique({
-        //     where: { userId: ctx.user.id },
-        // });
-        // if (!profile) return [];
-        // build filters dynamically
-        // const filters: any = {};
-        // if (profile.jobTitles?.length) filters.title = { in: profile.jobTitles, mode: "insensitive" };
-        // if (profile.workPreference?.length) filters.workType = { in: profile.workPreference, mode: "insensitive" };
-        // if (profile.skills?.length) filters.skills = { in: profile.skills };
-        // if (profile.preferredJobLocation?.length) filters.location = { in: [profile.preferredJobLocation], mode: "insensitive" };
+        const cursor = input.cursor;
+        const cacheKey = buildDashboardJobsCacheKey(ctx.user.id, limit, cursor);
+        const cachedResponse = await getCachedData<{
+            jobs: Job[];
+            nextCursor?: JobCursor;
+            backgroundJob: null;
+        }>(cacheKey);
+        console.log('cached response', cachedResponse);
 
-        const res = await fetchJobsFormPlatformsAndSaveTODB({})
-        console.log('resonse jobs', res)
+        if (cachedResponse) {
+            return cachedResponse;
+        }
 
         // Used to just fetch & return jobs from db Job table with the filters
         const jobs: Job[] = await prisma.job.findMany({
@@ -66,15 +76,37 @@ export const jobsRouter = router({
                 id: nextItem!.id,
             };
         }
-        return {
+        const response = {
             jobs,
             nextCursor,
+            backgroundJob: null,
         };
+
+        await setCachedData(cacheKey, response, 60);
+
+        return response;
     }),
     // This runs the AI matching logic
     getJobsWithAIScore: protectedProcedure.query(async ({ ctx }) => {
-        const matchedJobs = await matchJobsByAi({ id: ctx.user.id, email: ctx.user.email! });
-        return matchedJobs;
+        const cacheKey = buildAIMatchedJobsCacheKey(ctx.user.id);
+        const cachedMatches = await getCachedData<AIMatchedJobsResponse>(cacheKey);
+
+        if (cachedMatches) {
+            return cachedMatches;
+        }
+
+        void enqueueJob('match-jobs-ai', {
+            userId: ctx.user.id,
+            email: ctx.user.email ?? '',
+        });
+
+        const queuedResponse: AIMatchedJobsResponse = {
+            jobs: [],
+            status: 'queued',
+        };
+
+        await setCachedData(cacheKey, queuedResponse, AI_MATCH_TTL_SECONDS);
+        return queuedResponse;
     }),
     getAiCoverLetterForJob: protectedProcedure.input(z.object({ selectedJobId: z.string() })).query(async ({ ctx, input }) => {
         const selectedJob = await prisma.job.findFirst({

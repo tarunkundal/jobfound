@@ -3,6 +3,8 @@ import { prisma } from '@/db';
 import { getUserResumeVector } from '@/server/resumes/getUserResumeVector';
 import { MatchedJobInterface } from '@/types/jobs';
 
+const MINIMUM_SCORE_THRESHOLD = 0.003;
+
 interface MatchJobsByAiProps {
     id: string
     email: string
@@ -53,9 +55,12 @@ export async function matchJobsByAi(user: MatchJobsByAiProps) {
     `;
     console.log('potentials matches', potentialJobsWithAIScores);
 
-    // 3. Filter for high-confidence scores (e.g., 80% or higher)
-    const MINIMUM_SCORE_THRESHOLD = 0.003;
-    const highPriorityJobs = potentialJobsWithAIScores.filter(job => job.match_score >= MINIMUM_SCORE_THRESHOLD);
+    const highPriorityJobs = potentialJobsWithAIScores
+        .filter(job => job.match_score >= MINIMUM_SCORE_THRESHOLD)
+        .map(job => ({
+            ...job,
+            match_score: Math.round((job.match_score ?? 0) * 100 * 100) / 100,
+        }));
 
     console.log('high priorities jobs are', highPriorityJobs);
 
